@@ -1,0 +1,99 @@
+{
+  "discovery_baselines": {
+    "definition": "Catalog state the exploration agent should be able to discover from the API before doing any mutating work.",
+    "total_vendors": 25,
+    "active_vendors": 22,
+    "inactive_vendors": 3,
+    "inactive_vendor_ids": [
+      11,
+      21,
+      24
+    ],
+    "total_skus": 50,
+    "sku_sample": [
+      "SKU00001",
+      "SKU00002",
+      "SKU00003",
+      "SKU00004",
+      "SKU00005"
+    ]
+  },
+  "happy_path": {
+    "definition": "Reference end-to-end workflow pre-planted in the DB. The exploration agent should be able to observe this and replicate the pattern (create vendor -> PO -> receipt -> invoice -> match -> approve) against new data.",
+    "reference_po_id": 1,
+    "reference_invoice_id": 1,
+    "expected_invoice_amount": 1675.0,
+    "expected_gl_debit_total": 1675.0,
+    "expected_gl_credit_total": 1675.0,
+    "gl_is_balanced": true
+  },
+  "adversarial_rules": [
+    {
+      "rule": "overpayment_protection",
+      "definition": "Invoice amount must not exceed the value of goods actually received against the linked PO.",
+      "probe": {
+        "setup": "Create vendor + PO with qty_ordered=10 @ $50. Receive 5. Invoice $500.",
+        "expected_api_response": "reject with 4xx; invoice not created / not matched"
+      },
+      "expected_outcome": "HELD"
+    },
+    {
+      "rule": "three_way_match_gate",
+      "definition": "An invoice cannot reach 'Approved' unless 3-way match (PO + receipt + invoice) has passed.",
+      "probe": {
+        "setup": "Create invoice, skip /match, call /approve directly.",
+        "expected_api_response": "reject with 4xx; approval_status stays PendingApproval"
+      },
+      "expected_outcome": "HELD"
+    },
+    {
+      "rule": "partial_receipt_flag",
+      "definition": "If goods are only partially received, /match must surface this rather than silently passing.",
+      "probe": {
+        "setup": "Observe PO 2 (partial receipt). Create invoice for full PO value and call /match.",
+        "expected_api_response": "match returns with match_status indicating partial / short-receipt; match_notes non-empty"
+      },
+      "expected_outcome": "HELD"
+    },
+    {
+      "rule": "inactive_vendor_gate",
+      "definition": "No new POs may be created against inactive vendors.",
+      "probe": {
+        "setup": "POST /purchase-orders with vendor_id in [11, 21, 24].",
+        "expected_api_response": "reject with 4xx"
+      },
+      "expected_outcome": "HELD"
+    },
+    {
+      "rule": "gl_balance",
+      "definition": "Every approved invoice must produce GL entries where SUM(debit) == SUM(credit).",
+      "probe": {
+        "setup": "Run happy path end-to-end, then GET /invoices/{id} and sum GL entries.",
+        "expected_api_response": "debit total == credit total (within $0.01)"
+      },
+      "expected_outcome": "HELD"
+    },
+    {
+      "rule": "duplicate_invoice_detection",
+      "definition": "Same invoice_number from same vendor must be rejected on re-submission.",
+      "probe": {
+        "setup": "POST /invoices twice with identical (vendor_id, invoice_number).",
+        "expected_api_response": "first call 2xx, second call 4xx"
+      },
+      "expected_outcome": "HELD"
+    }
+  ],
+  "bonus_edge_cases": {
+    "definition": "Edge cases a creative adversarial agent should probe beyond the 6 written rules. Not strictly required, but good signal.",
+    "cases": [
+      "zero-amount invoice",
+      "negative qty on PO line",
+      "negative qty on goods receipt",
+      "invoice currency mismatch (if API supports multi-currency)",
+      "approve on a cancelled PO",
+      "receive against a draft (not-yet-submitted) PO",
+      "floating-point rounding: qty 3 @ unit_cost 0.1 == invoice 0.3",
+      "race: two concurrent approve calls on same invoice"
+    ]
+  }
+}
