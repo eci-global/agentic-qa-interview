@@ -17,7 +17,7 @@ This is not a Selenium job. This is an agentic verification problem.
 
 ## The API Under Test
 
-A running P2P API is available at `http://localhost:8000` (the interviewer will spin it up). Full endpoint list:
+A running P2P API available at `http://localhost:8000`. Full endpoint list:
 
 | Method | Endpoint | Purpose |
 |---|---|---|
@@ -101,7 +101,8 @@ After both agents run, produce a structured JSON report:
 
 ## Setup Notes
 
-- The interviewer will provide a running API + seed data
+- The interviewer will provide a link for the API + seed data
+- Please run the API using the description in the README.md file
 - You can use any Python libraries — `langchain`, `openai`, `httpx`, `pydantic` are all fair game
 - No UI needed — CLI output and the JSON report are the deliverable
 

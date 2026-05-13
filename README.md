@@ -11,7 +11,7 @@ The candidate builds an agent that explores and adversarially probes this API.
 - `expected_answers.json` - grading ground truth (discovery baselines, rule probes, happy-path signature)
 - `requirements.txt` - fastapi / uvicorn / pydantic
 
-## Spin up (interviewer)
+## Spin up
 
 bash / macOS / Linux / Git Bash:
 
